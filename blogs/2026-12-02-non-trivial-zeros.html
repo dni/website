@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>non-trivial-zeros: zeta zeros from a handful of primes - dnilabs.com</title>
+</head>
+<body>
+    <p><a href="../index.html">Home</a></p>
+    <article>
+        <h1>non-trivial-zeros: zeta zeros from a handful of primes</h1>
+        <p><time datetime="2026-12-02">2026-12-02</time></p>
+
+        <h2>introduction</h2>
+        <p>after a month of proving things about batch signatures in Lean i wanted something with less certainty in it, so i spent a few days computing zeros of the Riemann zeta function. the result is <a href="https://github.com/dni/non-trivial-zeros">non-trivial-zeros</a>, a small set of python scripts (<a href="https://mpmath.org">mpmath</a> at a few hundred digits) and a static page that plots the results.</p>
+
+        <p>the short version: a finite matrix built from <strong>nothing but the primes up to 13</strong> gives the first zeta zero to 60 digits. no zeta zero goes in anywhere, they are only used afterwards to check the answer. to be clear up front: none of this proves anything about the Riemann Hypothesis. these are numerical experiments.</p>
+
+        <h2>the naive attempt: fit an operator</h2>
+        <p>the Hilbert&ndash;P&oacute;lya idea is old: if the zeros <code>&frac12; + i&gamma;&#8345;</code> had the <code>&gamma;&#8345;</code> as eigenvalues of a self-adjoint operator, they would be real and RH would follow. so the first thing i tried was the obvious thing. fit a potential <code>V(x)</code> so that <code>H = -d&sup2;/dx&sup2; + V(x)</code> has the first 200 zeros as its spectrum, then ask it for zeros 201&ndash;300.</p>
+
+        <p>it fails, and in an instructive way. on the held-out zeros, measured in mean gaps between zeros:</p>
+        <ul>
+          <li>plain zero-counting formula, no operator at all: rms error <code>0.26</code></li>
+          <li>fitted operator: <code>0.40</code></li>
+          <li>operator with only the smooth part of the potential: <code>0.51</code></li>
+        </ul>
+        <p>the fitted operator is worse than not having one. the fluctuations of the zeros encode the primes, and a generic potential has no access to the primes, so fitting it memorises the 200 zeros instead of explaining them.</p>
+
+        <h2>building it from the primes instead</h2>
+        <p>the second script, <code>weil_form.py</code>, implements the construction from Connes, Consani and Moscovici, <a href="https://arxiv.org/abs/2511.22755">Zeta Spectral Triples</a> (arXiv:2511.22755). Weil's explicit formula says a sum over primes equals a sum over zeta zeros. restrict Weil's quadratic form to functions supported on <code>[1/&lambda;, &lambda;]</code> and only the prime powers <code>k &le; &lambda;&sup2;</code> and the Gamma factor are left:</p>
+
+        <ol>
+          <li>pick a cutoff <code>x = &lambda;&sup2;</code> and list the prime powers <code>k &le; x</code>.</li>
+          <li>build the <code>(2N+1)&times;(2N+1)</code> matrix <code>&tau; = W&#8320;,&#8322; - W&#8477; - &Sigma; &Lambda;(k) k^(-&frac12;) q(log k)</code> in a Fourier basis.</li>
+          <li>take the eigenvector <code>&xi;</code> of its smallest eigenvalue.</li>
+          <li>the real zeros of its Fourier transform <code>&xi;&#770;(z)</code> are approximations of the <code>&gamma;&#8345;</code>.</li>
+        </ol>
+
+        <p>with <code>&lambda;&sup2; = 14</code>, so the prime powers <code>2, 4, 8, 3, 9, 5, 7, 11, 13</code>, <code>N = 120</code> and 200 digits:</p>
+
+        <pre><code>  n   from primes only                 actual zeta zero                 |diff|
+  1   14.13472514173469379045725       14.13472514173469379045725       1.07e-60
+  2   21.02203963877155499262848       21.02203963877155499262848       2.08e-57
+ 10   49.77383247767230218191678       49.77383247767230218191678       2.96e-42
+ 20   77.14484006887480537268266       77.14484006887480537268266       6.19e-29
+ 30   101.3178510057313912290242       101.3178510057313912287854       2.39e-19
+ 38   118.7907828659765787643877       118.7907828659762173229791       3.61e-13</code></pre>
+
+        <p>that matches the table in section 6 of the paper. it was honestly a bit of a shock to see the first time. nine numbers in, sixty correct digits out. the reason it works is the explicit formula: minimising the quadratic form forces <code>&xi;&#770;</code> to nearly vanish exactly at the low zeros.</p>
+
+        <h2>is the matrix right?</h2>
+        <p>when a computation agrees with a paper to 60 digits it's tempting to stop there. but agreeing with the paper is not the same as being correct, so <code>validate_matrix.py</code> computes the same matrix a second way. by the explicit formula every entry can also be written as a sum over zeta zeros. using the first 50&ndash;299 known zeros plus the smooth zero density above them, the difference between the prime side and the zero side shrinks like <code>1/T</code> in the zero cutoff <code>T</code> and extrapolates to about <code>10&#8315;&#8309;</code>. so the prime side is the right matrix, computed independently.</p>
+
+        <h2>where it is still open</h2>
+        <p>the paper reduces RH to statements about this matrix as <code>&lambda; &rarr; &infin;</code>: if the smallest eigenvalue <code>&mu;&lambda;</code> goes to 0, RH holds. two steps are unproved, that the bottom eigenvalue is always simple with an even eigenvector, and that the eigenvector converges. so the remaining scripts look at exactly those quantities.</p>
+
+        <ul>
+          <li><strong>evenness:</strong> the bottom eigenvector is even to working precision, the asymmetry stays around <code>10&#8315;&sup1;&#8310;&#8304;</code> for every cutoff up to <code>&lambda;&sup2; = 100</code>.</li>
+          <li><strong>simplicity:</strong> the gap <code>&mu;&#8322;/&mu;&#8321;</code> stays at about 7 orders of magnitude over the same range. no sign of the bottom eigenvalue becoming degenerate.</li>
+          <li><strong>the size of <code>&mu;</code>:</strong> this one bit me.</li>
+        </ul>
+
+        <h2>a mistake worth writing down</h2>
+        <p>my first sweep kept <code>N = 40</code> fixed and plotted <code>log&#8321;&#8320; &mu;</code> against <code>&lambda;&sup2;</code>. it looked like a nice clean decay. then i checked how <code>&mu;</code> depends on <code>N</code>. truncating the basis can only <em>raise</em> the smallest eigenvalue, so every computed value is an upper bound, and it turns out <code>&mu;</code> converges in <code>N</code> far more slowly than the zeros do:</p>
+
+        <ul>
+          <li><code>&lambda;&sup2; = 13</code>: levels off around <code>N &asymp; 80</code>, at <code>&mu; &asymp; 2.8&middot;10&#8315;&#8309;&#8313;</code>. the fixed <code>N = 40</code> sweep said <code>10&#8315;&#8309;&sup3;&middot;&#8310;</code>, five decades too high.</li>
+          <li><code>&lambda;&sup2; = 30</code>: levels off around <code>N &asymp; 200</code>.</li>
+          <li><code>&lambda;&sup2; = 40</code>: levels off around <code>N &asymp; 300</code>, at <code>&mu; &asymp; 3.3&middot;10&#8315;&sup2;&#8304;&#8308;</code>. the sweep with <code>N = 16 ln &lambda;&sup2;</code> said <code>10&#8315;&sup1;&#8304;&#8311;</code>, almost a hundred decades too high.</li>
+          <li><code>&lambda;&sup2; = 50</code>: still falling at <code>N = 360</code>, which is where my patience (and a few hours of CPU per point) ran out.</li>
+        </ul>
+
+        <p>so the pretty sweep was mostly measuring the truncation, not <code>&mu;&lambda;</code>. the levelled-off values at <code>&lambda;&sup2; = 13, 20, 30, 40</code> fit</p>
+
+        <pre><code>log&#8321;&#8320; &mu;&lambda; &asymp; 11.4 - 5.37 &lambda;&sup2;      (&mu;&lambda; &asymp; e^(-12.4 &lambda;&sup2;))</code></pre>
+
+        <p>to within 0.11 decades. that's an empirical rate from four points, not a theorem, and the paper gives no convergence rate to compare it against. but it does go to 0, and fast.</p>
+
+        <h2>the page</h2>
+        <p><code>build_site.py</code> collects all the outputs into a small static page in <code>docs/</code>: the zeros on the critical line coloured by correct digits, the failed potential fit, the validation against the zero side, <code>&mu;</code> against <code>N</code> and against <code>&lambda;&sup2;</code>, and the gap. serve it with <code>python -m http.server --directory docs</code>.</p>
+
+        <h2>try it</h2>
+        <pre><code>python -m venv .venv && .venv/bin/pip install mpmath gmpy2 numpy scipy matplotlib
+.venv/bin/python zeros.py 300
+.venv/bin/python weil_form.py 14 120 200
+.venv/bin/python validate_matrix.py 13 6
+.venv/bin/python build_site.py</code></pre>
+
+        <p>the <code>&mu;</code>-against-<code>N</code> series (<code>n_series.py</code>) takes hours, the rest runs in minutes. the README has the full list.</p>
+
+        <h2>references</h2>
+        <ul>
+          <li><a href="https://github.com/dni/non-trivial-zeros">dni/non-trivial-zeros</a></li>
+          <li>A. Connes, C. Consani, H. Moscovici, <a href="https://arxiv.org/abs/2511.22755">Zeta Spectral Triples</a>, arXiv:2511.22755 (2025)</li>
+          <li>A. Connes, C. Consani, H. Moscovici, <a href="https://arxiv.org/abs/2310.18423">Zeta zeros and prolate wave operators</a>, arXiv:2310.18423</li>
+          <li>A. Connes, C. Consani, <a href="https://arxiv.org/abs/2106.01715">Spectral Triples and Zeta-Cycles</a>, arXiv:2106.01715</li>
+          <li><a href="https://mpmath.org">mpmath</a></li>
+        </ul>
+    </article>
+    <hr>
+    <h2>Blog</h2>
+    <ul id="blog-list"></ul>
+    <script src="../blogs.js"></script>
+</body>
+</html>

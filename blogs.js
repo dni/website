@@ -1,5 +1,16 @@
 window.blogs = [
   {
+    "title": "non-trivial-zeros: zeta zeros from a handful of primes",
+    "date": "2026-12-02",
+    "categories": [
+      "math",
+      "riemann",
+      "python",
+      "numerics"
+    ],
+    "url": "blogs/2026-12-02-non-trivial-zeros.html"
+  },
+  {
     "title": "bip340-batch-verify: 128-bit randomizers are sound, and the bound is tight",
     "date": "2026-10-30",
     "categories": [
